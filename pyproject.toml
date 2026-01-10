@@ -28,9 +28,9 @@ requires-python = ">=3.10"
 dependencies = []
 
 [project.urls]
-Homepage = "https://github.com/skyfallsin/oss-savings-calculator"
-Repository = "https://github.com/skyfallsin/oss-savings-calculator"
-Issues = "https://github.com/skyfallsin/oss-savings-calculator/issues"
+Homepage = "https://github.com/skyfallsin/oss-savings"
+Repository = "https://github.com/skyfallsin/oss-savings"
+Issues = "https://github.com/skyfallsin/oss-savings/issues"
 
 [project.scripts]
 oss-savings = "oss_savings.cli:main"

@@ -35,8 +35,8 @@ pip install oss-savings
 Or install from source:
 
 ```bash
-git clone https://github.com/skyfallsin/oss-savings-calculator
-cd oss-savings-calculator
+git clone https://github.com/skyfallsin/oss-savings
+cd oss-savings
 pip install -e .
 ```
 
@@ -150,7 +150,7 @@ COCOMO II (1995) refined the model with modern software practices. Our "COCOMO-l
 
 ## Limitations
 
-This is a **rough estimate**, not an audit. The methodology is opinionated—there are many valid ways to calculate software costs, and reasonable people disagree on the right approach. If you have a better model, [send a PR](https://github.com/skyfallsin/oss-savings-calculator/pulls)!
+This is a **rough estimate**, not an audit. The methodology is opinionated—there are many valid ways to calculate software costs, and reasonable people disagree on the right approach. If you have a better model, [send a PR](https://github.com/skyfallsin/oss-savings/pulls)!
 
 The tool:
 
