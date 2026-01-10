@@ -28,6 +28,14 @@ from oss_savings.deps import detect_package_manager, fetch_dependencies, Depende
 
 console = Console()
 
+
+class GitHubAPIError(Exception):
+    """Raised when GitHub API returns an error."""
+    def __init__(self, message: str, code: int = None):
+        self.message = message
+        self.code = code
+        super().__init__(message)
+
 # Configurable defaults
 DEFAULT_HOURLY_RATE = 175  # SF Bay Area loaded rate
 DEFAULT_YEARLY_SALARY = 250_000
@@ -225,19 +233,21 @@ def github_api_get(url: str, return_headers: bool = False, _retries: int = 3):
             time.sleep(retry_after)
             return github_api_get(url, return_headers, _retries - 1)
         if e.code in (403, 429):
-            print("\nError: GitHub API rate limit exceeded.")
-            print("\nTo increase your rate limit from 60 to 5,000 requests/hour:")
-            print("  1. Install GitHub CLI: https://cli.github.com/")
-            print("  2. Authenticate:        gh auth login")
-            print("  3. Export token:        export GITHUB_TOKEN=$(gh auth token)")
-            print("\nAdd the export to ~/.zshrc or ~/.bashrc for persistence.")
+            msg = (
+                "GitHub API rate limit exceeded.\n\n"
+                "To increase your rate limit from 60 to 5,000 requests/hour:\n"
+                "  1. Install GitHub CLI: https://cli.github.com/\n"
+                "  2. Authenticate:        gh auth login\n"
+                "  3. Export token:        export GITHUB_TOKEN=$(gh auth token)\n\n"
+                "Add the export to ~/.zshrc or ~/.bashrc for persistence."
+            )
+            raise GitHubAPIError(msg, e.code)
         elif e.code == 404:
-            print("Error: Repository not found.")
+            raise GitHubAPIError("Repository not found.", 404)
         elif e.code in (502, 503, 504):
-            print(f"Error: GitHub API timeout ({e.code}) after retries.")
+            raise GitHubAPIError(f"GitHub API timeout ({e.code}) after retries.", e.code)
         else:
-            print(f"Error: GitHub API returned {e.code}")
-        sys.exit(1)
+            raise GitHubAPIError(f"GitHub API returned {e.code}", e.code)
 
 
 def get_contributor_count(owner: str, repo: str) -> int:
@@ -863,14 +873,18 @@ Examples:
     args = parser.parse_args()
     
     owner, repo = parse_repo_url(args.repo)
-    stats = analyze_repo(
-        owner, repo,
-        analyze_deps=args.deps,
-        years_of_use=args.years_of_use,
-        hourly_rate=args.hourly_rate,
-        model=args.model,
-    )
-    print_report(stats)
+    try:
+        stats = analyze_repo(
+            owner, repo,
+            analyze_deps=args.deps,
+            years_of_use=args.years_of_use,
+            hourly_rate=args.hourly_rate,
+            model=args.model,
+        )
+        print_report(stats)
+    except GitHubAPIError as e:
+        print(f"\nError: {e.message}")
+        sys.exit(1)
 
 
 if __name__ == "__main__":

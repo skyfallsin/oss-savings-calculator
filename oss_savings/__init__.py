@@ -7,6 +7,7 @@ from oss_savings.calculator import (
     RepoStats,
     RiskAssessment,
     DEFAULT_HOURLY_RATE,
+    GitHubAPIError,
 )
 
 __all__ = [
@@ -14,4 +15,5 @@ __all__ = [
     "RepoStats",
     "RiskAssessment",
     "DEFAULT_HOURLY_RATE",
+    "GitHubAPIError",
 ]

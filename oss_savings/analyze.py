@@ -22,6 +22,7 @@ from oss_savings.calculator import (
     fmt_num,
     DEFAULT_HOURLY_RATE,
     RepoStats,
+    GitHubAPIError,
 )
 
 console = Console()
@@ -304,9 +305,11 @@ def analyze_dependency_file(
                 model=model,
             )
             results.append(DepAnalysis(name=name, github_repo=github_repo, stats=stats))
-        except SystemExit:
-            raise
+        except GitHubAPIError as e:
+            print(f"  (skipped: {e.message})")
+            results.append(DepAnalysis(name=name, github_repo=github_repo, stats=None, error=e.message))
         except Exception as e:
+            print(f"  (error: {e})")
             results.append(DepAnalysis(name=name, github_repo=github_repo, stats=None, error=str(e)))
     
     return results
