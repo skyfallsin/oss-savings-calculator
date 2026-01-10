@@ -597,7 +597,9 @@ def analyze_repo(
     model: str = "linear",
 ) -> RepoStats:
     """Analyze a GitHub repository."""
-    print(f"Fetching stats for {owner}/{repo}...")
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    auth_status = "authenticated" if token else "unauthenticated (60 req/hr limit)"
+    print(f"Fetching stats for {owner}/{repo}... [{auth_status}]")
     
     repo_data = github_api_get(f"https://api.github.com/repos/{owner}/{repo}")
     languages = github_api_get(f"https://api.github.com/repos/{owner}/{repo}/languages")
