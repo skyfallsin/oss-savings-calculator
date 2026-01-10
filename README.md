@@ -5,7 +5,7 @@
 A command-line tool that estimates the development cost you avoided by using an open-source library instead of building it yourself.
 
 ```bash
-$ python3 oss_savings.py pytorch/pytorch
+$ oss-savings pytorch/pytorch
 
   Build savings:            71,189 hrs     $12.46M
   Maintenance savings:     124,581 hrs     $21.80M   (over 7 years)
@@ -29,26 +29,56 @@ This tool turns that vague intuition into concrete numbers—useful for:
 ## Installation
 
 ```bash
-git clone https://github.com/skyfallsin/oss-savings-calculator
-cd oss-savings-calculator
-python3 oss_savings.py <owner>/<repo>
+pip install oss-savings
 ```
-## Usage
+
+Or install from source:
 
 ```bash
-# Basic usage
-python3 oss_savings.py facebook/react
-python3 oss_savings.py https://github.com/rails/rails
+git clone https://github.com/skyfallsin/oss-savings-calculator
+cd oss-savings-calculator
+pip install -e .
+```
+
+No external dependencies. Just Python 3.10+.
+
+## Usage
+
+### Analyze a single repository
+
+```bash
+oss-savings facebook/react
+oss-savings https://github.com/rails/rails
 
 # Include dependency analysis
-python3 oss_savings.py expressjs/express --deps
+oss-savings expressjs/express --deps
 
 # Use industry-standard COCOMO model (higher estimates)
-python3 oss_savings.py pytorch/pytorch --model cocomo
+oss-savings pytorch/pytorch --model cocomo
 
 # Customize assumptions
-python3 oss_savings.py django/django --hourly-rate 150 --years-of-use 5
+oss-savings django/django --hourly-rate 150 --years-of-use 5
 ```
+
+### Analyze your entire dependency file
+
+```bash
+# Analyze all your dependencies at once
+oss-analyze package.json
+oss-analyze requirements.txt
+oss-analyze Gemfile
+oss-analyze Cargo.toml
+oss-analyze go.mod
+
+# Limit to first N deps (useful for testing / rate limits)
+oss-analyze package.json --limit 20
+```
+
+This gives you:
+- **Total savings** across all dependencies
+- **Top dependencies by value** 
+- **Funding recommendations** (high value + high risk = fund this!)
+- **Risk warnings** for dependencies with bus factor or staleness issues
 
 ## Sample Results
 

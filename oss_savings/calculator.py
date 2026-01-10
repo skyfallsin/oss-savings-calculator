@@ -17,7 +17,7 @@ from datetime import datetime
 from dataclasses import dataclass
 from typing import Optional
 
-from deps import detect_package_manager, fetch_dependencies, DependencyTree
+from oss_savings.deps import detect_package_manager, fetch_dependencies, DependencyTree
 
 # Configurable defaults
 DEFAULT_HOURLY_RATE = 175  # SF Bay Area loaded rate
