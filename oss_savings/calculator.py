@@ -19,7 +19,14 @@ from datetime import datetime
 from dataclasses import dataclass
 from typing import Optional
 
+from rich.console import Console
+from rich.table import Table
+from rich.panel import Panel
+from rich.text import Text
+
 from oss_savings.deps import detect_package_manager, fetch_dependencies, DependencyTree
+
+console = Console()
 
 # Configurable defaults
 DEFAULT_HOURLY_RATE = 175  # SF Bay Area loaded rate
@@ -699,88 +706,114 @@ def fmt_num(n: int) -> str:
 
 
 def print_report(s: RepoStats):
-    print("\n" + "=" * 65)
-    print(f"  OSS SAVINGS REPORT: {s.name}")
-    print("=" * 65)
+    console.print()
+    console.rule(f"[bold blue]OSS SAVINGS REPORT: {s.name}[/bold blue]")
     
     if s.description:
-        print(f"\n{s.description[:80]}{'...' if len(s.description) > 80 else ''}")
+        desc = s.description[:80] + ('...' if len(s.description) > 80 else '')
+        console.print(f"\n[dim]{desc}[/dim]")
     
-    print(f"\n⭐ {fmt_num(s.stars)} stars  |  🍴 {fmt_num(s.forks)} forks  |  👥 {fmt_num(s.contributors)} contributors")
-    print(f"📅 Active for {s.years_active:.1f} years (using {s.usage_years:.1f} years for calculations)")
+    console.print(f"\n⭐ {fmt_num(s.stars)} stars  |  🍴 {fmt_num(s.forks)} forks  |  👥 {fmt_num(s.contributors)} contributors")
+    console.print(f"📅 Active for {s.years_active:.1f} years (using {s.usage_years:.1f} years for calculations)")
     
-    # Languages
-    print("\n💻 Languages (code only):")
+    # Languages table
+    console.print()
+    lang_table = Table(title="💻 Languages (code only)", show_header=True, header_style="bold", title_justify="left")
+    lang_table.add_column("Language")
+    lang_table.add_column("Percentage", justify="right")
     sorted_langs = sorted(s.languages.items(), key=lambda x: -x[1])[:5]
     total = sum(s.languages.values())
     for lang, bytes_count in sorted_langs:
         if lang.lower() not in DOC_CONFIG_LANGS:
             pct = (bytes_count / total) * 100 if total > 0 else 0
-            print(f"   • {lang}: {pct:.1f}%")
+            lang_table.add_row(lang, f"{pct:.1f}%")
+    console.print(lang_table)
     
     if s.topics:
-        print(f"\n🏷️  Topics: {', '.join(s.topics[:6])}")
+        console.print(f"\n🏷️  Topics: [cyan]{', '.join(s.topics[:6])}[/cyan]")
     
-    # LOC breakdown
-    print(f"\n📝 Lines of Code:")
-    print(f"   Raw estimate:      {s.raw_loc:,}")
-    print(f"   Core code only:    {s.core_loc:,}")
-    print(f"   Effective (capped): {s.effective_loc:,}")
+    # LOC table
+    console.print()
+    loc_table = Table(title="📝 Lines of Code", show_header=True, header_style="bold", title_justify="left")
+    loc_table.add_column("Metric")
+    loc_table.add_column("Count", justify="right")
+    loc_table.add_row("Raw estimate", f"{s.raw_loc:,}")
+    loc_table.add_row("Core code only", f"{s.core_loc:,}")
+    loc_table.add_row("Effective (capped)", f"{s.effective_loc:,}")
+    console.print(loc_table)
     
-    # Complexity
-    print(f"\n🎯 Complexity Analysis:")
-    print(f"   Category:          {s.primary_category.replace('_', ' ').title()}")
-    print(f"   Domain weight:     {s.domain_weight:.2f}x")
-    print(f"   Perf-lang boost:   {s.perf_factor:.2f}x")
-    print(f"   Safety/critical:   {s.safety_factor:.2f}x")
-    print(f"   Contributor boost: {s.contributor_factor:.2f}x")
-    print(f"   Combined:          {s.total_complexity:.2f}x")
-    print(f"   Model:             {s.model_used.upper()}")
+    # Complexity table
+    console.print()
+    complexity_table = Table(title="🎯 Complexity Analysis", show_header=True, header_style="bold", title_justify="left")
+    complexity_table.add_column("Factor")
+    complexity_table.add_column("Value", justify="right")
+    complexity_table.add_row("Category", s.primary_category.replace('_', ' ').title())
+    complexity_table.add_row("Domain weight", f"{s.domain_weight:.2f}x")
+    complexity_table.add_row("Perf-lang boost", f"{s.perf_factor:.2f}x")
+    complexity_table.add_row("Safety/critical", f"{s.safety_factor:.2f}x")
+    complexity_table.add_row("Contributor boost", f"{s.contributor_factor:.2f}x")
+    complexity_table.add_row("[bold]Combined[/bold]", f"[bold]{s.total_complexity:.2f}x[/bold]")
+    complexity_table.add_row("Model", s.model_used.upper())
     if s.model_used == "linear":
-        print(f"   LOC/hour assumed:  {s.loc_per_hour}")
+        complexity_table.add_row("LOC/hour assumed", str(s.loc_per_hour))
+    console.print(complexity_table)
     
-    # Savings breakdown
-    print(f"\n💰 SAVINGS BREAKDOWN:")
-    print(f"   ┌─────────────────────────────────────────────┐")
-    print(f"   │ Build savings:        {s.build_hours:>10,.0f} hrs  {fmt_currency(s.build_dollars):>10} │")
-    print(f"   │ Maintenance savings:  {s.maint_hours:>10,.0f} hrs  {fmt_currency(s.maint_dollars):>10} │")
-    print(f"   ├─────────────────────────────────────────────┤")
-    print(f"   │ TOTAL:                {s.total_hours:>10,.0f} hrs  {fmt_currency(s.total_dollars):>10} │")
-    print(f"   └─────────────────────────────────────────────┘")
-    print(f"   (at ${s.hourly_rate:.0f}/hr loaded rate)")
+    # Savings table
+    console.print()
+    savings_table = Table(title="💰 SAVINGS BREAKDOWN", show_header=True, header_style="bold green", title_justify="left")
+    savings_table.add_column("Category")
+    savings_table.add_column("Hours", justify="right")
+    savings_table.add_column("Dollars", justify="right")
+    savings_table.add_row("Build savings", f"{s.build_hours:,.0f}", fmt_currency(s.build_dollars))
+    savings_table.add_row("Maintenance savings", f"{s.maint_hours:,.0f}", fmt_currency(s.maint_dollars))
+    savings_table.add_row("[bold]TOTAL[/bold]", f"[bold]{s.total_hours:,.0f}[/bold]", f"[bold green]{fmt_currency(s.total_dollars)}[/bold green]")
+    console.print(savings_table)
+    console.print(f"[dim](at ${s.hourly_rate:.0f}/hr loaded rate)[/dim]")
     
     # Equivalents
-    print(f"\n📈 That's equivalent to:")
     years = s.total_hours / (160 * 12)
-    print(f"   • {years:.1f} engineer-years of work")
+    console.print(f"\n📈 That's equivalent to:")
+    console.print(f"   • [bold]{years:.1f}[/bold] engineer-years of work")
     eng_salaries = s.total_dollars / DEFAULT_YEARLY_SALARY
     if eng_salaries >= 1:
-        print(f"   • {eng_salaries:.1f} senior engineer annual salaries")
+        console.print(f"   • [bold]{eng_salaries:.1f}[/bold] senior engineer annual salaries")
     
     # Dependency analysis
     if s.dep_tree:
-        print(f"\n📦 DEPENDENCIES ({s.dep_tree.package_manager}):")
-        print(f"   Direct dependencies: {len(s.dep_tree.direct_deps)}")
+        console.print()
+        dep_table = Table(title=f"📦 Dependencies ({s.dep_tree.package_manager})", show_header=True, header_style="bold", title_justify="left")
+        dep_table.add_column("Metric")
+        dep_table.add_column("Value", justify="right")
+        dep_table.add_row("Direct dependencies", str(len(s.dep_tree.direct_deps)))
         if s.dep_savings:
-            print(f"   Dep savings (est):   {s.dep_savings['estimated_hours']:,} hrs / {fmt_currency(s.dep_savings['estimated_dollars'])}")
+            dep_table.add_row("Estimated hours", f"{s.dep_savings['estimated_hours']:,}")
+            dep_table.add_row("Estimated savings", fmt_currency(s.dep_savings['estimated_dollars']))
+        console.print(dep_table)
         if s.dep_tree.direct_deps:
-            print(f"   Top deps: {', '.join(d.name for d in s.dep_tree.direct_deps[:6])}")
+            console.print(f"   Top deps: [cyan]{', '.join(d.name for d in s.dep_tree.direct_deps[:6])}[/cyan]")
     
     # Risk assessment
     if s.risk:
+        console.print()
+        risk_colors = {"low": "green", "medium": "yellow", "high": "orange1", "critical": "red"}
         risk_icons = {"low": "🟢", "medium": "🟡", "high": "🟠", "critical": "🔴"}
         icon = risk_icons.get(s.risk.level, "⚪")
-        print(f"\n⚠️  RISK ASSESSMENT: {icon} {s.risk.level.upper()} ({s.risk.score:.0f}/100)")
+        color = risk_colors.get(s.risk.level, "white")
+        
+        risk_table = Table(title=f"⚠️  RISK ASSESSMENT: {icon} [{color}]{s.risk.level.upper()}[/{color}] ({s.risk.score:.0f}/100)", show_header=True, header_style="bold", title_justify="left")
+        risk_table.add_column("Factor")
+        risk_table.add_column("Detail")
         
         risky_factors = [(k, v) for k, v in s.risk.factors.items() if v["score"] > 0]
         if risky_factors:
             risky_factors.sort(key=lambda x: -x[1]["score"])
             for factor, data in risky_factors[:4]:
-                print(f"   • {factor.replace('_', ' ').title()}: {data['detail']}")
+                risk_table.add_row(factor.replace('_', ' ').title(), data['detail'])
         else:
-            print("   • No significant risk factors detected")
+            risk_table.add_row("Status", "No significant risk factors detected")
+        console.print(risk_table)
     
-    print("=" * 65 + "\n")
+    console.rule()
 
 
 def main():

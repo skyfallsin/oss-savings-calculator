@@ -24,7 +24,7 @@ classifiers = [
     "Topic :: Software Development",
 ]
 requires-python = ">=3.10"
-dependencies = []
+dependencies = ["rich>=13.0.0"]
 
 [project.urls]
 Homepage = "https://github.com/skyfallsin/oss-savings"

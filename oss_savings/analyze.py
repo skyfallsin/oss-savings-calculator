@@ -13,6 +13,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
+from rich.console import Console
+from rich.table import Table
+
 from oss_savings.calculator import (
     analyze_repo,
     fmt_currency,
@@ -20,6 +23,8 @@ from oss_savings.calculator import (
     DEFAULT_HOURLY_RATE,
     RepoStats,
 )
+
+console = Console()
 
 
 @dataclass
@@ -313,7 +318,7 @@ def print_summary(results: list[DepAnalysis], hourly_rate: float):
     failed = [r for r in results if not r.stats]
     
     if not successful:
-        print("\nNo dependencies could be analyzed.")
+        console.print("\n[red]No dependencies could be analyzed.[/red]")
         return
     
     total_build = sum(r.stats.build_dollars for r in successful)
@@ -321,28 +326,43 @@ def print_summary(results: list[DepAnalysis], hourly_rate: float):
     total_hours = sum(r.stats.total_hours for r in successful)
     total_dollars = sum(r.stats.total_dollars for r in successful)
     
-    print("\n" + "=" * 70)
-    print("  DEPENDENCY ANALYSIS SUMMARY")
-    print("=" * 70)
+    console.print()
+    console.rule("[bold blue]DEPENDENCY ANALYSIS SUMMARY[/bold blue]")
     
-    print(f"\n📊 Analyzed: {len(successful)} dependencies ({len(failed)} failed)")
+    console.print(f"\n📊 Analyzed: [bold]{len(successful)}[/bold] dependencies ([dim]{len(failed)} failed[/dim])")
     
-    print(f"\n💰 TOTAL SAVINGS:")
-    print(f"   Build:       {fmt_currency(total_build)}")
-    print(f"   Maintenance: {fmt_currency(total_maint)}")
-    print(f"   ─────────────────────")
-    print(f"   TOTAL:       {fmt_currency(total_dollars)} ({total_hours:,.0f} hours)")
+    # Total savings table
+    console.print()
+    savings_table = Table(title="💰 TOTAL SAVINGS", show_header=True, header_style="bold green", title_justify="left")
+    savings_table.add_column("Category")
+    savings_table.add_column("Amount", justify="right")
+    savings_table.add_row("Build", fmt_currency(total_build))
+    savings_table.add_row("Maintenance", fmt_currency(total_maint))
+    savings_table.add_row("[bold]TOTAL[/bold]", f"[bold green]{fmt_currency(total_dollars)}[/bold green] ({total_hours:,.0f} hours)")
+    console.print(savings_table)
     
     # Top dependencies by savings
-    print(f"\n📈 TOP DEPENDENCIES BY SAVINGS:")
+    console.print()
+    top_table = Table(title="📈 TOP DEPENDENCIES BY SAVINGS", show_header=True, header_style="bold", title_justify="left")
+    top_table.add_column("#", justify="right")
+    top_table.add_column("Repository")
+    top_table.add_column("Savings", justify="right")
+    top_table.add_column("Risk")
     sorted_by_savings = sorted(successful, key=lambda r: r.stats.total_dollars, reverse=True)[:10]
     for i, r in enumerate(sorted_by_savings, 1):
         risk_icon = {"low": "🟢", "medium": "🟡", "high": "🟠", "critical": "🔴"}.get(r.stats.risk.level, "⚪")
-        print(f"   {i:2}. {r.github_repo:<35} {fmt_currency(r.stats.total_dollars):>10}  {risk_icon}")
+        top_table.add_row(str(i), r.github_repo, fmt_currency(r.stats.total_dollars), risk_icon)
+    console.print(top_table)
     
     # Funding recommendations
-    print(f"\n🎯 FUNDING RECOMMENDATIONS:")
-    print("   (High savings + high risk + lower popularity = fund this!)\n")
+    console.print()
+    fund_table = Table(title="🎯 FUNDING RECOMMENDATIONS\n[dim](High savings + high risk + lower popularity = fund this!)[/dim]", show_header=True, header_style="bold", title_justify="left")
+    fund_table.add_column("#", justify="right")
+    fund_table.add_column("Repository")
+    fund_table.add_column("Savings", justify="right")
+    fund_table.add_column("Risk")
+    fund_table.add_column("Stars")
+    fund_table.add_column("Reasons")
     
     scored = [(r, calculate_funding_score(r.stats)) for r in successful]
     scored.sort(key=lambda x: x[1], reverse=True)
@@ -350,9 +370,7 @@ def print_summary(results: list[DepAnalysis], hourly_rate: float):
     for i, (r, score) in enumerate(scored[:10], 1):
         risk_icon = {"low": "🟢", "medium": "🟡", "high": "🟠", "critical": "🔴"}.get(r.stats.risk.level, "⚪")
         stars = fmt_num(r.stats.stars)
-        print(f"   {i:2}. {r.github_repo:<35} {fmt_currency(r.stats.total_dollars):>10}  {risk_icon}  ⭐{stars}")
         
-        # Show why
         reasons = []
         if r.stats.risk.score >= 20:
             reasons.append(f"risk: {r.stats.risk.score:.0f}/100")
@@ -360,25 +378,33 @@ def print_summary(results: list[DepAnalysis], hourly_rate: float):
             reasons.append("low visibility")
         if r.stats.total_dollars >= 1_000_000:
             reasons.append("high value")
-        if reasons:
-            print(f"       └─ {', '.join(reasons)}")
+        
+        fund_table.add_row(str(i), r.github_repo, fmt_currency(r.stats.total_dollars), risk_icon, f"⭐{stars}", ", ".join(reasons) if reasons else "-")
+    console.print(fund_table)
     
     # High risk warnings
     high_risk = [r for r in successful if r.stats.risk and r.stats.risk.score >= 40]
     if high_risk:
-        print(f"\n⚠️  HIGH RISK DEPENDENCIES:")
+        console.print()
+        risk_table = Table(title="⚠️  HIGH RISK DEPENDENCIES", show_header=True, header_style="bold red", title_justify="left")
+        risk_table.add_column("Repository")
+        risk_table.add_column("Risk Score", justify="right")
+        risk_table.add_column("Factors")
         for r in sorted(high_risk, key=lambda x: x.stats.risk.score, reverse=True)[:5]:
-            factors = [f"{k}: {v['detail']}" for k, v in r.stats.risk.factors.items() if v["score"] > 0]
-            print(f"   • {r.github_repo} (risk: {r.stats.risk.score:.0f}/100)")
-            for f in factors[:2]:
-                print(f"     - {f}")
+            factors = [f"{k}: {v['detail']}" for k, v in r.stats.risk.factors.items() if v["score"] > 0][:2]
+            risk_table.add_row(r.github_repo, f"{r.stats.risk.score:.0f}/100", "\n".join(factors))
+        console.print(risk_table)
     
     if failed:
-        print(f"\n❌ FAILED TO ANALYZE ({len(failed)}):")
+        console.print()
+        failed_table = Table(title=f"❌ FAILED TO ANALYZE ({len(failed)})", show_header=True, header_style="bold", title_justify="left")
+        failed_table.add_column("Package")
+        failed_table.add_column("Error")
         for r in failed[:10]:
-            print(f"   • {r.name}: {r.error}")
+            failed_table.add_row(r.name, r.error or "Unknown error")
+        console.print(failed_table)
     
-    print("\n" + "=" * 70)
+    console.rule()
 
 
 def main():
