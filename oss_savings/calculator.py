@@ -196,8 +196,11 @@ class RepoStats:
     dep_savings: dict = None
 
 
+API_DELAY = 0.5  # 500ms delay between requests to avoid secondary rate limits
+
 def github_api_get(url: str, return_headers: bool = False, _retries: int = 3):
     """Make a GitHub API request with retry for transient errors."""
+    time.sleep(API_DELAY)
     headers = {
         "Accept": "application/vnd.github.v3+json",
         "User-Agent": "oss-savings-calculator",
@@ -216,7 +219,12 @@ def github_api_get(url: str, return_headers: bool = False, _retries: int = 3):
         if e.code in (502, 503, 504) and _retries > 0:
             time.sleep(2)
             return github_api_get(url, return_headers, _retries - 1)
-        if e.code == 403:
+        if e.code == 429 and _retries > 0:
+            retry_after = int(e.headers.get("Retry-After", 60))
+            print(f"Rate limited (429), waiting {retry_after}s...")
+            time.sleep(retry_after)
+            return github_api_get(url, return_headers, _retries - 1)
+        if e.code in (403, 429):
             print("\nError: GitHub API rate limit exceeded.")
             print("\nTo increase your rate limit from 60 to 5,000 requests/hour:")
             print("  1. Install GitHub CLI: https://cli.github.com/")
