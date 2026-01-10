@@ -9,8 +9,10 @@ Supports both linear LOC-based and COCOMO-lite estimation models.
 
 import argparse
 import math
+import os
 import re
 import sys
+import time
 import urllib.request
 import json
 from datetime import datetime
@@ -187,12 +189,15 @@ class RepoStats:
     dep_savings: dict = None
 
 
-def github_api_get(url: str, return_headers: bool = False):
-    """Make a GitHub API request."""
+def github_api_get(url: str, return_headers: bool = False, _retries: int = 3):
+    """Make a GitHub API request with retry for transient errors."""
     headers = {
         "Accept": "application/vnd.github.v3+json",
         "User-Agent": "oss-savings-calculator",
     }
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
     req = urllib.request.Request(url, headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=30) as response:
@@ -201,10 +206,20 @@ def github_api_get(url: str, return_headers: bool = False):
                 return data, dict(response.headers)
             return data
     except urllib.error.HTTPError as e:
+        if e.code in (502, 503, 504) and _retries > 0:
+            time.sleep(2)
+            return github_api_get(url, return_headers, _retries - 1)
         if e.code == 403:
-            print("Error: GitHub API rate limit exceeded. Try again later.")
+            print("\nError: GitHub API rate limit exceeded.")
+            print("\nTo increase your rate limit from 60 to 5,000 requests/hour:")
+            print("  1. Install GitHub CLI: https://cli.github.com/")
+            print("  2. Authenticate:        gh auth login")
+            print("  3. Export token:        export GITHUB_TOKEN=$(gh auth token)")
+            print("\nAdd the export to ~/.zshrc or ~/.bashrc for persistence.")
         elif e.code == 404:
             print("Error: Repository not found.")
+        elif e.code in (502, 503, 504):
+            print(f"Error: GitHub API timeout ({e.code}) after retries.")
         else:
             print(f"Error: GitHub API returned {e.code}")
         sys.exit(1)

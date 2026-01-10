@@ -158,7 +158,7 @@ The tool:
 - Uses heuristics for test/doc ratio, not actual file analysis
 - Doesn't account for your team's specific productivity
 - Ignores integration/learning costs (you still pay those)
-- Uses unauthenticated GitHub API (60 requests/hour limit)
+- GitHub API has rate limits (see below for authentication)
 
 The goal is order-of-magnitude accuracy. If it says $10M, the true value is probably $3M-$30M, not $100K or $100M.
 
@@ -167,6 +167,21 @@ The goal is order-of-magnitude accuracy. If it says $10M, the true value is prob
 Open source is infrastructure. Like roads and bridges, we use it without thinking about what it cost to build. Unlike roads, there's no tax funding it—just mass unpaid labor.
 
 Consider [sponsoring a maintainer](https://github.com/sponsors) whose work you depend on.
+
+## GitHub Rate Limits
+
+Without authentication, GitHub limits you to 60 API requests/hour. With a token, you get 5,000/hour.
+
+To authenticate using the [GitHub CLI](https://cli.github.com/):
+
+```bash
+gh auth login
+export GITHUB_TOKEN=$(gh auth token)
+```
+
+Add the export to `~/.zshrc` or `~/.bashrc` for persistence.
+
+The tool automatically uses `GITHUB_TOKEN` or `GH_TOKEN` environment variables if set.
 
 ## CLI Options
 
@@ -186,7 +201,7 @@ options:
 
 PRs welcome. Ideas for improvement:
 
-- [ ] GitHub token support for higher rate limits
+- [x] GitHub token support for higher rate limits
 - [ ] `--deep-loc` mode that analyzes the file tree
 - [ ] Usage coverage estimation from import analysis
 - [ ] Integration cost modeling

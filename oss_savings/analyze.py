@@ -300,7 +300,7 @@ def analyze_dependency_file(
             )
             results.append(DepAnalysis(name=name, github_repo=github_repo, stats=stats))
         except SystemExit:
-            results.append(DepAnalysis(name=name, github_repo=github_repo, stats=None, error="API error"))
+            raise
         except Exception as e:
             results.append(DepAnalysis(name=name, github_repo=github_repo, stats=None, error=str(e)))
     
