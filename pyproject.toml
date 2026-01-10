@@ -7,7 +7,7 @@ name = "oss-savings"
 version = "0.1.0"
 description = "Calculate how much money open source saved you"
 readme = "README.md"
-license = "MIT"
+license = {text = "MIT"}
 authors = [
     {name = "Pradeep Elankumaran", email = "pradeepe@gmail.com"}
 ]
